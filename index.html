@@ -8,6 +8,82 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
   <link rel="stylesheet" href="style.css"/>
+  <style>
+    /* ── File Upload Styles ── */
+    .file-upload-wrap {
+      position: relative;
+    }
+    .file-upload-label {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 16px;
+      border: 2px dashed #c8d0e0;
+      border-radius: 10px;
+      cursor: pointer;
+      background: #f8f9ff;
+      transition: border-color 0.2s, background 0.2s;
+      font-size: 0.9rem;
+      color: #5a6a8a;
+    }
+    .file-upload-label:hover {
+      border-color: #4f63d2;
+      background: #eef1ff;
+      color: #3347b5;
+    }
+    .file-upload-label.has-file {
+      border-color: #22c55e;
+      background: #f0fdf4;
+      color: #16a34a;
+    }
+    .file-upload-label .upload-icon {
+      font-size: 1.4rem;
+      flex-shrink: 0;
+    }
+    .file-upload-label .upload-text { flex: 1; }
+    .file-upload-label .upload-text strong { display: block; font-size: 0.85rem; }
+    .file-upload-label .upload-text span  { font-size: 0.78rem; opacity: 0.75; }
+    .file-upload-input {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+      width: 100%;
+      height: 100%;
+    }
+    .file-upload-status {
+      margin-top: 6px;
+      font-size: 0.8rem;
+      color: #64748b;
+      min-height: 18px;
+    }
+    .file-upload-status.uploading { color: #f59e0b; }
+    .file-upload-status.done      { color: #16a34a; }
+    .file-upload-status.err       { color: #ef4444; }
+
+    /* ── Radio Group Styles ── */
+    .radio-group {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 6px;
+    }
+    .radio-option {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      font-size: 0.95rem;
+      color: inherit;
+    }
+    .radio-option input[type="radio"] {
+      width: 18px;
+      height: 18px;
+      accent-color: #4f63d2;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+  </style>
 </head>
 <body>
 
@@ -32,11 +108,11 @@
       skills and showcase them in public. Top performers get t-shirt swags! 🎁
     </p>
     <div class="hero-links">
-      <a href="#" class="hero-link">📍 RoadMap</a>
-      <a href="#" class="hero-link">💼 LinkedIn</a>
-      <a href="#" class="hero-link">▶️ YouTube</a>
-      <a href="#" class="hero-link">📸 Instagram</a>
-      <a href="#" class="hero-link">📢 Telegram</a>
+      <a href="https://technocrat.asterisc.in/roadmap/" class="hero-link">📍 RoadMap</a>
+      <a href="https://www.linkedin.com/company/asterisc-technocrat" class="hero-link">💼 LinkedIn</a>
+      <a href="https://www.youtube.com/@AsteriscComputerInstitute" class="hero-link">▶️ YouTube</a>
+      <a href="https://www.instagram.com/asterisc.in" class="hero-link">📸 Instagram</a>
+      <a href="https://t.me/asteriscsoft" class="hero-link">📢 Telegram</a>
     </div>
     <p class="hero-note">Follow all steps mentioned in the form carefully for further process. <strong>Limited spots available, so act fast!</strong></p>
   </section>
@@ -89,7 +165,7 @@
       <span class="payment-section-icon">💳</span>
       Complete Your Payment
     </div>
-    <div class="payment-section-sub">Pay the internship fee to confirm your seat. Send screenshot after payment.</div>
+    <div class="payment-section-sub">Pay the internship fee to confirm your seat. Upload screenshot in the form below.</div>
 
     <div class="payment-section-body">
 
@@ -194,10 +270,9 @@
             <div class="select-wrap">
               <select id="title">
                 <option value="" disabled selected>Title</option>
-                <option>Mr.</option>
-                <option>Ms.</option>
-                <option>Mrs.</option>
-                <option>Dr.</option>
+                <option>Mr.(Male)</option>
+                <option>Ms.(Female)</option>
+                <option>Prefer Not To Say</option>
               </select>
             </div>
             <div class="error-msg" id="err-title">Required.</div>
@@ -378,23 +453,72 @@
           <input type="url" id="github" placeholder="https://github.com/yourusername"/>
         </div>
 
+        <!-- ── Resume Upload ── -->
         <div class="field">
-          <label>Resume / CV — Google Drive link <span class="req">*</span></label>
-          <input type="url" id="resume" placeholder="https://drive.google.com/file/d/..."/>
-          <div class="field-hint">Upload to Google Drive → set sharing to "Anyone with the link" → paste link here.</div>
-          <div class="error-msg" id="err-resume">Please provide a link to your resume.</div>
+          <label>Resume / CV <span class="req">*</span></label>
+          <div class="file-upload-wrap">
+            <label class="file-upload-label" id="resumeLabel" for="resumeFile">
+              <span class="upload-icon">📄</span>
+              <span class="upload-text">
+                <strong>Click to upload Resume / CV</strong>
+                <span>PDF, DOC, DOCX — max 5 MB</span>
+              </span>
+            </label>
+            <input type="file" id="resumeFile" class="file-upload-input"
+                   accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                   onchange="handleFileSelect('resume')"/>
+          </div>
+          <div class="file-upload-status" id="status-resume"></div>
+          <!-- Hidden field stores the Drive link after upload -->
+          <input type="hidden" id="resume"/>
+          <div class="error-msg" id="err-resume">Please upload your resume.</div>
         </div>
 
+        <!-- ── Passport Photo Upload ── -->
         <div class="field">
-          <label>Passport Photo — Google Drive link <span class="hint-label">(optional but recommended)</span></label>
-          <input type="url" id="passportPhoto" placeholder="https://drive.google.com/file/d/..."/>
-          <div class="field-hint">Passport-size photo. Upload to Google Drive → "Anyone with the link" → paste here. Your photo may be featured on our LinkedIn &amp; YouTube.</div>
+          <label>Passport Photo <span class="hint-label">(optional but recommended)</span></label>
+          <div class="file-upload-wrap">
+            <label class="file-upload-label" id="passportPhotoLabel" for="passportPhotoFile">
+              <span class="upload-icon">🖼️</span>
+              <span class="upload-text">
+                <strong>Click to upload Passport Photo</strong>
+                <span>JPG, JPEG, PNG — max 3 MB. Your photo may appear on LinkedIn &amp; YouTube.</span>
+              </span>
+            </label>
+            <input type="file" id="passportPhotoFile" class="file-upload-input"
+                   accept="image/jpeg,image/png,image/jpg"
+                   onchange="handleFileSelect('passportPhoto')"/>
+          </div>
+          <div class="file-upload-status" id="status-passportPhoto"></div>
+          <!-- Hidden field stores the Drive link after upload -->
+          <input type="hidden" id="passportPhoto"/>
+        </div>
+
+        <!-- ── Joined LinkedIn & GitHub ── -->
+        <div class="field">
+          <label>You Joined our LinkedIn and Github? <span class="req">*</span></label>
+          <div class="field-hint" style="margin-bottom:8px">
+            LinkedIn <a href="https://www.linkedin.com/company/asterisc-technocrat" target="_blank" rel="noopener" style="color:#4f63d2;font-weight:600">Link</a>
+            &nbsp;|&nbsp;
+            Github <a href="https://github.com/AsteriscTechnocrat" target="_blank" rel="noopener" style="color:#4f63d2;font-weight:600">Link</a>
+          </div>
+          <div class="radio-group">
+            <label class="radio-option">
+              <input type="radio" name="joinedLinkedinGithub" id="joinedYes" value="Yes"/>
+              <span>Yes</span>
+            </label>
+            <label class="radio-option">
+              <input type="radio" name="joinedLinkedinGithub" id="joinedNo" value="No"/>
+              <span>No</span>
+            </label>
+          </div>
+          <div class="error-msg" id="err-joinedLinkedinGithub">Please confirm if you have joined our LinkedIn and Github.</div>
         </div>
 
         <div class="field">
           <label>Why should we select you? <span class="req">*</span></label>
           <textarea id="whySelect" rows="3" placeholder="Tell us about your skills, motivation, and what makes you stand out..."></textarea>
-          <div class="error-msg" id="err-whySelect">Please tell us why we should select you.</div>
+          <div class="error-msg" id="err-whySelect">Please tell us why we should select you (min 20 characters).</div>
         </div>
 
         <div class="field">
@@ -417,15 +541,29 @@
           <div class="error-msg" id="err-hearAbout">Please select how you heard about this internship.</div>
         </div>
 
+        <!-- ── Payment Screenshot Upload ── -->
         <div class="field">
-          <label>Payment Screenshot — Google Drive link <span class="req">*</span></label>
-          <input type="url" id="paymentScreenshot" placeholder="https://drive.google.com/file/d/..."/>
-          <div class="field-hint">
-            Pay via Google Pay / PhonePe / PayTm / Amazon Pay:<br/>
-            UPI: <strong>cakant70@ybl</strong> &nbsp;|&nbsp; <strong>cakant70@axl</strong> &nbsp;|&nbsp; <strong>cakant70@oksbi</strong><br/>
-            Upload screenshot to Google Drive → paste link here. Also send on WhatsApp: <strong>7744822228</strong>
+          <label>Payment Screenshot <span class="req">*</span></label>
+          <div class="file-upload-wrap">
+            <label class="file-upload-label" id="paymentScreenshotLabel" for="paymentScreenshotFile">
+              <span class="upload-icon">💳</span>
+              <span class="upload-text">
+                <strong>Click to upload Payment Screenshot</strong>
+                <span>JPG, JPEG, PNG — max 5 MB. Also send on WhatsApp: <strong>7744822228</strong></span>
+              </span>
+            </label>
+            <input type="file" id="paymentScreenshotFile" class="file-upload-input"
+                   accept="image/jpeg,image/png,image/jpg"
+                   onchange="handleFileSelect('paymentScreenshot')"/>
           </div>
-          <div class="error-msg" id="err-paymentScreenshot">Please provide the payment screenshot link.</div>
+          <div class="file-upload-status" id="status-paymentScreenshot"></div>
+          <!-- Hidden field stores the Drive link after upload -->
+          <input type="hidden" id="paymentScreenshot"/>
+          <div class="field-hint" style="margin-top:6px">
+            Pay via Google Pay / PhonePe / PayTm / Amazon Pay:<br/>
+            UPI: <strong>cakant70@ybl</strong> &nbsp;|&nbsp; <strong>cakant70@axl</strong> &nbsp;|&nbsp; <strong>cakant70@oksbi</strong>
+          </div>
+          <div class="error-msg" id="err-paymentScreenshot">Please upload the payment screenshot.</div>
         </div>
 
         <div class="btn-row">

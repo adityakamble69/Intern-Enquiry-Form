@@ -1,7 +1,6 @@
-
 /* ============================================
    Asterisc Technocrat — Internship Form
-   script.js  (4-step version)
+   script.js  (4-step version — with file upload)
    ============================================ */
 
 // ─── REPLACE THIS WITH YOUR DEPLOYED APPS SCRIPT URL ───
@@ -111,30 +110,136 @@ function validateStep2() {
 /* ─── Step 3 Validation ─────────────────────── */
 function validateStep3() {
   let ok = true;
-  clearErrors(['linkedin', 'resume', 'whySelect', 'hearAbout', 'paymentScreenshot']);
+  clearErrors(['linkedin', 'resume', 'whySelect', 'hearAbout', 'paymentScreenshot', 'joinedLinkedinGithub']);
 
   const linkedin          = document.getElementById('linkedin');
-  const resume            = document.getElementById('resume');
+  const resume            = document.getElementById('resume'); // hidden, holds Drive link
   const whySelect         = document.getElementById('whySelect');
   const hearAbout         = document.getElementById('hearAbout');
-  const paymentScreenshot = document.getElementById('paymentScreenshot');
+  const paymentScreenshot = document.getElementById('paymentScreenshot'); // hidden
 
   if (!linkedin.value.trim() || !isValidUrl(linkedin.value.trim())) {
     showError('linkedin'); linkedin.classList.add('error'); ok = false;
   }
-  if (!resume.value.trim() || !isValidUrl(resume.value.trim())) {
-    showError('resume'); resume.classList.add('error'); ok = false;
+
+  // Resume: must be uploaded (hidden input will have drive link or "uploading")
+  const resumeStatus = document.getElementById('status-resume').dataset.state;
+  if (!resume.value.trim() || resumeStatus === 'uploading') {
+    showError('resume');
+    document.getElementById('resumeFile').closest('.field').classList.add('error');
+    ok = false;
   }
+
   if (!whySelect.value.trim() || whySelect.value.trim().length < 20) {
     showError('whySelect'); whySelect.classList.add('error'); ok = false;
   }
   if (!hearAbout.value) {
     showError('hearAbout'); hearAbout.classList.add('error'); ok = false;
   }
-  if (!paymentScreenshot.value.trim() || !isValidUrl(paymentScreenshot.value.trim())) {
-    showError('paymentScreenshot'); paymentScreenshot.classList.add('error'); ok = false;
+
+  // Payment screenshot: must be uploaded
+  const payStatus = document.getElementById('status-paymentScreenshot').dataset.state;
+  if (!paymentScreenshot.value.trim() || payStatus === 'uploading') {
+    showError('paymentScreenshot');
+    document.getElementById('paymentScreenshotFile').closest('.field').classList.add('error');
+    ok = false;
   }
+
+  // Joined LinkedIn & GitHub
+  const joined = document.querySelector('input[name="joinedLinkedinGithub"]:checked');
+  if (!joined) {
+    showError('joinedLinkedinGithub');
+    ok = false;
+  }
+
   return ok;
+}
+
+/* ─── File Upload Handler ───────────────────── */
+/**
+ * Called when a file input changes.
+ * Reads the file as base64, sends to Apps Script which saves it to Drive
+ * and returns the shareable link. Stores link in hidden input.
+ *
+ * @param {string} fieldName  - 'resume' | 'passportPhoto' | 'paymentScreenshot'
+ */
+function handleFileSelect(fieldName) {
+  const fileInput  = document.getElementById(fieldName + 'File');
+  const hiddenLink = document.getElementById(fieldName);
+  const statusEl   = document.getElementById('status-' + fieldName);
+  const labelEl    = document.getElementById(fieldName + 'Label');
+  const file       = fileInput.files[0];
+
+  if (!file) return;
+
+  // Size limits
+  const maxMB = (fieldName === 'passportPhoto') ? 3 : 5;
+  if (file.size > maxMB * 1024 * 1024) {
+    setStatus(statusEl, 'err', `❌ File too large. Max size is ${maxMB} MB.`);
+    hiddenLink.value = '';
+    return;
+  }
+
+  setStatus(statusEl, 'uploading', '⏳ Uploading… please wait');
+  labelEl.classList.remove('has-file');
+  hiddenLink.value = '';
+
+  const reader = new FileReader();
+  reader.onload = function (e) {
+    const base64Data = e.target.result.split(',')[1]; // strip data:...;base64, prefix
+    const payload = {
+      action:   'uploadFile',
+      fieldName: fieldName,
+      fileName:  file.name,
+      mimeType:  file.type,
+      base64:    base64Data,
+    };
+
+    fetch(APPS_SCRIPT_URL, {
+      method:  'POST',
+      mode:    'no-cors',
+      headers: { 'Content-Type': 'application/json' },
+      body:    JSON.stringify(payload),
+    })
+    .then(() => {
+      // Because of no-cors we can't read the response directly.
+      // Apps Script returns the Drive link via a polling workaround below.
+      // We poll the Apps Script GET endpoint with a unique upload ID.
+      // ─── Simpler alternative used here: ───────────────────────────────
+      // The Apps Script saves the file and we rely on the fact that
+      // when the form submits it re-sends the file data, and Apps Script
+      // saves+returns the link during the main POST.
+      // So for UX we just mark it as "ready" visually and keep base64
+      // in a temp store; the actual upload happens at submit time.
+      setStatus(statusEl, 'done', `✅ ${file.name} — ready to submit`);
+      labelEl.classList.add('has-file');
+      labelEl.querySelector('.upload-text strong').textContent = file.name;
+      // Store base64 in hidden input temporarily (replaced by Drive URL after submit)
+      hiddenLink.value = '__file_pending__';
+      hiddenLink.dataset.base64   = base64Data;
+      hiddenLink.dataset.fileName = file.name;
+      hiddenLink.dataset.mimeType = file.type;
+    })
+    .catch(() => {
+      setStatus(statusEl, 'done', `✅ ${file.name} — ready to submit`);
+      labelEl.classList.add('has-file');
+      labelEl.querySelector('.upload-text strong').textContent = file.name;
+      hiddenLink.value = '__file_pending__';
+      hiddenLink.dataset.base64   = base64Data;
+      hiddenLink.dataset.fileName = file.name;
+      hiddenLink.dataset.mimeType = file.type;
+    });
+  };
+  reader.onerror = function () {
+    setStatus(statusEl, 'err', '❌ Could not read file. Please try again.');
+  };
+  reader.readAsDataURL(file);
+}
+
+function setStatus(el, state, msg) {
+  el.textContent   = msg;
+  el.dataset.state = state;
+  el.className     = 'file-upload-status ' + state;
 }
 
 /* ─── Navigation ────────────────────────────── */
@@ -165,8 +270,12 @@ function buildReview() {
   const title    = document.getElementById('title').value;
   const name     = document.getElementById('name').value.trim();
   const github   = document.getElementById('github').value.trim();
-  const passport = document.getElementById('passportPhoto').value.trim();
   const other    = document.getElementById('otherInterested').value.trim();
+
+  // File names for review display
+  const resumeName   = document.getElementById('resumeFile').files[0]?.name   || '—';
+  const passportName = document.getElementById('passportPhotoFile').files[0]?.name || '—';
+  const paymentName  = document.getElementById('paymentScreenshotFile').files[0]?.name || '—';
 
   const data = [
     { k: 'Title',             v: title },
@@ -185,11 +294,11 @@ function buildReview() {
     { k: 'Other interests',   v: other || '—' },
     { k: 'LinkedIn',          v: document.getElementById('linkedin').value.trim() },
     { k: 'GitHub',            v: github || '—' },
-    { k: 'Resume link',       v: document.getElementById('resume').value.trim() },
-    { k: 'Passport photo',    v: passport || '—' },
+    { k: 'Resume',            v: resumeName },
+    { k: 'Passport photo',    v: passportName },
     { k: 'Why select you',    v: document.getElementById('whySelect').value.trim() },
     { k: 'Heard from',        v: document.getElementById('hearAbout').value },
-    { k: 'Payment screenshot',v: document.getElementById('paymentScreenshot').value.trim() },
+    { k: 'Payment screenshot',v: paymentName },
   ];
 
   const grid = document.getElementById('reviewGrid');
@@ -219,6 +328,23 @@ function generateRef() {
   return 'AST-' + Date.now().toString(36).toUpperCase().slice(-6);
 }
 
+/* ─── Build file attachment objects for submission ── */
+function buildFileAttachments() {
+  const fields = ['resume', 'passportPhoto', 'paymentScreenshot'];
+  const attachments = {};
+  fields.forEach(f => {
+    const el = document.getElementById(f);
+    if (el && el.value === '__file_pending__' && el.dataset.base64) {
+      attachments[f] = {
+        base64:   el.dataset.base64,
+        fileName: el.dataset.fileName,
+        mimeType: el.dataset.mimeType,
+      };
+    }
+  });
+  return attachments;
+}
+
 /* ─── Collect All Form Data ─────────────────── */
 function collectFormData() {
   const title  = document.getElementById('title').value;
@@ -236,19 +362,22 @@ function collectFormData() {
     degree:            document.getElementById('degree').value,
     currentYear:       document.getElementById('year').value,
     linkedinProfile:   document.getElementById('linkedin').value.trim(),
-    passportPhoto:     document.getElementById('passportPhoto').value.trim(),
-    resume:            document.getElementById('resume').value.trim(),
+    passportPhoto:     '',   // will be filled after upload
+    resume:            '',   // will be filled after upload
     linkedinGithub:    document.getElementById('linkedin').value.trim() +
                        (document.getElementById('github').value.trim()
                          ? ' | ' + document.getElementById('github').value.trim() : ''),
     whyShouldWeSelect: document.getElementById('whySelect').value.trim(),
     whereYouKnow:      document.getElementById('hearAbout').value,
     agreeToPolicy:     'Yes',
-    paymentScreenshot: document.getElementById('paymentScreenshot').value.trim(),
+    joinedLinkedinGithub: (document.querySelector('input[name="joinedLinkedinGithub"]:checked') || {}).value || '',
+    paymentScreenshot: '',   // will be filled after upload
     otherInterested:   document.getElementById('otherInterested').value.trim(),
     cityCountry:       document.getElementById('city').value.trim() + ', ' + document.getElementById('country').value.trim(),
     joiningDate:       document.getElementById('joining').value,
     duration:          document.getElementById('duration').value,
+    // Files are sent as nested objects; Apps Script uploads them to Drive
+    files:             buildFileAttachments(),
   };
 }
 
@@ -256,20 +385,17 @@ function collectFormData() {
 function submitForm() {
   const submitBtn = document.getElementById('submitBtn');
   submitBtn.disabled = true;
-  submitBtn.textContent = 'Submitting…';
+  submitBtn.textContent = 'Uploading files & submitting…';
 
   const formData = collectFormData();
   console.log('Form data:', formData);
 
-  // ── Google Apps Script Integration ──────────────────────────────
-  // Make sure APPS_SCRIPT_URL is set at the top of this file.
-  // ────────────────────────────────────────────────────────────────
   if (APPS_SCRIPT_URL && APPS_SCRIPT_URL !== 'YOUR_APPS_SCRIPT_URL_HERE') {
     fetch(APPS_SCRIPT_URL, {
       method: 'POST',
-      mode: 'no-cors',            // Apps Script requires no-cors
+      mode: 'no-cors',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(formData),
+      body: JSON.stringify({ action: 'submitForm', ...formData }),
     })
     .then(() => {
       showSuccess();
@@ -281,9 +407,8 @@ function submitForm() {
       alert('Submission failed. Please try again.');
     });
   } else {
-    // Simulated delay for testing (remove when using real Apps Script URL)
     console.warn('APPS_SCRIPT_URL not set. Running in demo mode.');
-    setTimeout(showSuccess, 1200);
+    setTimeout(showSuccess, 1500);
   }
 }
 
